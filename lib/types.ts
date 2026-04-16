@@ -9,6 +9,8 @@ export type AccountType = "CHECKING" | "SAVINGS" | "CREDIT" | "CASH" | "INVESTME
 
 export type TransactionType = "INCOME" | "EXPENSE"
 
+export type BudgetPeriod = "MONTHLY" | "YEARLY"
+
 export type ApiProblem = {
   title?: string
   detail?: string
@@ -56,7 +58,7 @@ export type Budget = {
   categoryId: string
   categoryName: string
   amount: string
-  period: string
+  period: BudgetPeriod
   startDate: string
   endDate: string
   spentAmount: string

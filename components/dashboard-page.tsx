@@ -37,12 +37,11 @@ import {
   updateTransaction,
 } from "@/lib/api"
 import { formatCurrency, formatDate } from "@/lib/format"
-import type { Account, AccountType, Budget, Category, Transaction, TransactionType } from "@/lib/types"
+import type { Account, AccountType, Budget, BudgetPeriod, Category, Transaction, TransactionType } from "@/lib/types"
 
 const ACCOUNT_TYPES: AccountType[] = ["CHECKING", "SAVINGS", "CREDIT", "CASH", "INVESTMENT"]
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"]
 
-type BudgetPeriod = "MONTHLY" | "YEARLY"
 const BUDGET_PERIODS: BudgetPeriod[] = ["MONTHLY", "YEARLY"]
 
 type AccountFormState = {
@@ -99,16 +98,29 @@ type BudgetFormState = {
   endDate: string
 }
 
-const today = new Date()
-const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10)
-const lastOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0, 10)
+function toInputDate(value: Date) {
+  return value.toISOString().slice(0, 10)
+}
+
+function getBudgetDateRange(period: BudgetPeriod, referenceDate = new Date()) {
+  if (period === "YEARLY") {
+    return {
+      startDate: toInputDate(new Date(referenceDate.getFullYear(), 0, 1)),
+      endDate: toInputDate(new Date(referenceDate.getFullYear(), 11, 31)),
+    }
+  }
+
+  return {
+    startDate: toInputDate(new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 1)),
+    endDate: toInputDate(new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 0)),
+  }
+}
 
 const initialBudgetForm: BudgetFormState = {
   categoryId: "",
   amount: "",
   period: "MONTHLY",
-  startDate: firstOfMonth,
-  endDate: lastOfMonth,
+  ...getBudgetDateRange("MONTHLY"),
 }
 
 function sum(values: number[]) {
@@ -194,6 +206,14 @@ export function DashboardPage() {
   const transactionPreview = dashboard?.transactions.content ?? []
   const reportPreview = dashboard?.report.slice(0, 4) ?? []
   const budgetPreview = dashboard?.budgets.content ?? []
+
+  useEffect(() => {
+    if (!categoryOptions.length || editingBudgetId || budgetForm.categoryId) return
+
+    setBudgetForm((current) =>
+      current.categoryId ? current : { ...current, categoryId: categoryOptions[0].id },
+    )
+  }, [budgetForm.categoryId, categoryOptions, editingBudgetId])
 
   const accountBalance = sum(accountOptions.map((account) => Number(account.balance)))
   const reportTotal = sum((dashboard?.report ?? []).map((item) => Number(item.totalAmount)))
@@ -334,9 +354,26 @@ export function DashboardPage() {
   async function handleBudgetSubmit() {
     if (!session) return
 
+    const amount = budgetForm.amount.trim()
+
+    if (!budgetForm.categoryId) {
+      setMutationError("Selecione uma categoria para o orcamento.")
+      return
+    }
+
+    if (!amount) {
+      setMutationError("Informe o valor limite do orcamento.")
+      return
+    }
+
+    if (budgetForm.endDate < budgetForm.startDate) {
+      setMutationError("A data final do orcamento precisa ser maior ou igual a data inicial.")
+      return
+    }
+
     const payload = {
       categoryId: budgetForm.categoryId,
-      amount: budgetForm.amount.trim(),
+      amount,
       period: budgetForm.period,
       startDate: budgetForm.startDate,
       endDate: budgetForm.endDate,
@@ -350,7 +387,10 @@ export function DashboardPage() {
       }
 
       setEditingBudgetId(null)
-      setBudgetForm(initialBudgetForm)
+      setBudgetForm({
+        ...initialBudgetForm,
+        categoryId: categoryOptions[0]?.id ?? "",
+      })
     })
   }
 
@@ -867,7 +907,7 @@ export function DashboardPage() {
           </div>
         </section>
 
-        <CrudSection eyebrow="Orçamentos" title="Gerenciar budgets" icon={<PiggyBank className="size-5" />}>
+        <CrudSection eyebrow="Orçamentos" title="Criar e acompanhar budgets" icon={<PiggyBank className="size-5" />}>
           <form
             className="grid gap-3"
             onSubmit={(event) => {
@@ -905,9 +945,17 @@ export function DashboardPage() {
                 <select
                   className="field-input"
                   value={budgetForm.period}
-                  onChange={(event) =>
-                    setBudgetForm((current) => ({ ...current, period: event.target.value as BudgetPeriod }))
-                  }
+                  onChange={(event) => {
+                    const period = event.target.value as BudgetPeriod
+                    setBudgetForm((current) => ({
+                      ...current,
+                      period,
+                      ...getBudgetDateRange(
+                        period,
+                        current.startDate ? new Date(`${current.startDate}T00:00:00`) : new Date(),
+                      ),
+                    }))
+                  }}
                 >
                   {BUDGET_PERIODS.map((period) => (
                     <option key={period} value={period}>
@@ -948,7 +996,10 @@ export function DashboardPage() {
                   variant="outline"
                   onClick={() => {
                     setEditingBudgetId(null)
-                    setBudgetForm(initialBudgetForm)
+                    setBudgetForm({
+                      ...initialBudgetForm,
+                      categoryId: categoryOptions[0]?.id ?? "",
+                    })
                   }}
                 >
                   Cancelar edição
@@ -972,6 +1023,9 @@ export function DashboardPage() {
                         <strong>{budget.categoryName}</strong>
                         <p className="text-sm text-muted-foreground">
                           {budget.period === "MONTHLY" ? "Mensal" : "Anual"} • limite {formatCurrency(budget.amount)}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {formatDate(budget.startDate)} até {formatDate(budget.endDate)}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -998,7 +1052,7 @@ export function DashboardPage() {
                     <div className="mt-3 h-2 rounded-full bg-muted">
                       <div
                         className={`h-full rounded-full ${atRisk ? "bg-destructive" : "bg-primary"}`}
-                        style={{ width: `${Math.max(progress, 4)}%` }}
+                        style={{ width: `${progress === 0 ? 0 : Math.max(progress, 4)}%` }}
                       />
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-3 text-sm">

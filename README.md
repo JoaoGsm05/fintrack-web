@@ -17,11 +17,21 @@ Crie `.env.local` a partir do exemplo:
 copy .env.example .env.local
 ```
 
-Variável disponível:
+Variavel disponivel:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8080
 ```
+
+## Deploy na Vercel
+
+Variavel necessaria:
+
+```env
+NEXT_PUBLIC_API_URL=https://<sua-url>.up.railway.app
+```
+
+O projeto ja possui vinculacao local com a Vercel em `.vercel/repo.json`.
 
 ## Desenvolvimento
 
@@ -36,23 +46,24 @@ npm run dev
 npm run build
 ```
 
-## O que já está implementado
+## O que ja esta implementado
 
 - login e cadastro
-- persistência local de sessão
-- refresh automático de token
+- persistencia local de sessao
+- refresh automatico de token
 - roteamento separado entre `/` e `/dashboard`
 - dashboard conectado ao backend
-- CRUD básico de contas
-- CRUD básico de categorias
-- CRUD básico de transações
-- leitura de budgets e relatório por categoria
+- CRUD basico de contas
+- CRUD basico de categorias
+- CRUD basico de transacoes
+- CRUD basico de budgets
+- relatorio por categoria
 
 ## Estrutura principal
 
 - `app/` rotas e layout
 - `components/` telas e UI
-- `hooks/` estado de sessão
-- `lib/` cliente HTTP, tipos e utilitários
+- `hooks/` estado de sessao
+- `lib/` cliente HTTP, tipos e utilitarios
 
 Mais contexto em [../docs/PROJECT-STATUS.md](../docs/PROJECT-STATUS.md).
